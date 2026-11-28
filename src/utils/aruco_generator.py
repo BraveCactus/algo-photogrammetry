@@ -6,7 +6,7 @@ from src.config import settings
 
 ARUCO_DICTS: dict[str, int] = {
     "4x4": cv2.aruco.DICT_4X4_50,
-    "5x5": cv2.aruco.DICT_5X5_50,
+    "5x5": cv2.aruco.DICT_5X5_100,
     "6x6": cv2.aruco.DICT_6X6_250,
     "7x7": cv2.aruco.DICT_7X7_250,
 }
@@ -48,10 +48,22 @@ def generate_aruco_markers(
     target_dir.mkdir(parents=True, exist_ok=True)
 
     saved: list[Path] = []
+    margin = int(round(image_size * 0.2))
+
     for marker_id in range(start_id, start_id + count):
-        marker = cv2.aruco.generateImageMarker(dictionary, marker_id, image_size)
-        stem = name if name is not None else f"aruco_{marker_id}"
-        path = target_dir / f"{name}.png"
+        marker = cv2.aruco.generateImageMarker(
+            dictionary, 
+            marker_id, 
+            image_size
+        )
+        marker = cv2.copyMakeBorder(
+            marker,
+            margin, margin, margin, margin,
+            cv2.BORDER_CONSTANT,
+            value=255,
+        )
+        stem = name if name is not None else f"aruco_{marker_id:02d}"
+        path = target_dir / f"{stem}.png"
         cv2.imwrite(str(path), marker)
         saved.append(path)
     return saved
