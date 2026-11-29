@@ -1,26 +1,45 @@
-# photogrammetry
+# algo-photogrammetry
 
-Дипломный проект: детекция ArUco-меток и оценка их положения
-на фотографиях и видео с помощью OpenCV.
+Программное обеспчение дипломного проекта: детекция ArUco-маркеров на видео прогона ОПУ,
+оценка положения ротора через PnP и сравнение углов с эталоном.
 
-## Возможности
+## Назначение
 
-- Детекция ArUco-меток на фото и видео (словари 4x4, 5x5, 6x6, 7x7)
-- Оценка 3D-позы меток (solvePnP, SOLVEPNP_IPPE_SQUARE)
-- Пересчёт координат в мировую систему относительно опорной метки
-- Экспорт результатов: аннотированное видео, статистика (CSV), позы меток (CSV/JSON), измерения углов (CSV)
-- Генерация ArUco-меток в PNG
+- детекция ArUco на фото и видео (OpenCV, `cv2.aruco`);
+- PnP каждого маркера (`SOLVEPNP_IPPE_SQUARE`) и общий `solvePnP` по маркерам ротора;
+- привязка к статору через опорный маркер, расчёт углов азимута и угла места;
+- экспорт измерений (CSV/JSON) и сравнение с `rotor_angles_true.csv`.
+
+Словарь, размер маркера, `K`, `dist` и `T_WC` берутся из `config/scene.json`
+прогона. Основной сценарий — `main.ipynb`.
 
 ## Стек
 
-Python >= 3.11, OpenCV (opencv-contrib-python), NumPy, pandas, matplotlib, Jupyter (ipykernel).
-Управление зависимостями: uv (pyproject.toml).
+Python ≥ 3.11, OpenCV 5, NumPy,
+pandas, Matplotlib, ipykernel. Зависимости — `uv`.
 
 ## Структура
 
-- `src/base/aruco_detector.py` — базовый детектор, оценка поз, отрисовка
-- `src/detectors/photo_detector.py` — обработка одиночного фото
-- `src/detectors/video_detector.py` — покадровая обработка видео, экспорт
-- `src/utils/aruco_generator.py` — генерация меток
-- `src/config.py` — пути к `data/` и `output/`
-- `main.ipynb`, `aruco_generation.ipynb` — примеры запуска
+```text
+src/
+    config.py               пути data/ и output/
+    model_config.py         разбор scene.json
+    base/aruco_detector.py  детекция, solvePnP, отрисовка
+    detectors/              фото и видео
+    rotor_angles.py         углы ротора: PnP, Кабш, phi/theta
+    utils/aruco_generator.py
+scripts/compare_results.py  сравнение с ground truth
+main.ipynb                  основной сценарий
+aruco_generation.ipynb      генерация PNG-меток
+```
+
+## Запуск
+
+Из корня `algo-photogrammetry`:
+
+```powershell
+.\.venv\Scripts\jupyter.exe notebook main.ipynb
+```
+
+В `main.ipynb` задать `MODEL_CAMERA` и `RUN_ID` — имя папки в
+`../output/runs/`. Результаты пишутся в `detection/` и `comparison/` прогона.
