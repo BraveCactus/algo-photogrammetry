@@ -42,7 +42,7 @@ class VideoArucoDetector(ArucoDetect):
     def __init__(
         self,
         marker_size: float = 0.2,
-        dict_id: int = cv2.aruco.DICT_6X6_250,
+        dict_id: int = cv2.aruco.DICT_4X4_50,
         camera_matrix: np.ndarray | None = None,
         dist_coeffs: np.ndarray | None = None,
         axis_length: float = 0.03,
@@ -145,6 +145,16 @@ class VideoArucoDetector(ArucoDetect):
             self.world_from_camera is not None
             or self.reference_marker_id is not None
         )
+        reference_transform = None
+        if (
+            self.world_from_camera is None
+            and self.reference_marker_id is not None
+            and self.scene_path is not None
+        ):
+            reference_transform = load_reference_transform(
+                self.scene_path, self.reference_marker_id
+            )
+
         world_transform: np.ndarray | None
         if self.world_from_camera is not None:
             world_transform = self.world_from_camera @ MODEL_CAM_TO_CV
@@ -171,8 +181,13 @@ class VideoArucoDetector(ArucoDetect):
                         (p for p in poses if p.id == self.reference_marker_id), None
                     )
                     if reference is not None:
-                        world_transform = np.linalg.inv(
+                        marker_from_camera = np.linalg.inv(
                             self.pose_matrix(reference.rvec, reference.tvec)
+                        )
+                        world_transform = (
+                            reference_transform @ marker_from_camera
+                            if reference_transform is not None
+                            else marker_from_camera
                         )
                 time_s = (frame_index - 1) / fps if fps else 0.0
                 pose_rows.extend(
@@ -277,15 +292,6 @@ class VideoArucoDetector(ArucoDetect):
                 print(f"Measurements: {measurement_dir}")
 
                 if write_world and self.scene_path is not None:
-                    reference_transform = None
-                    if (
-                        self.world_from_camera is None
-                        and self.reference_marker_id is not None
-                    ):
-                        reference_transform = load_reference_transform(
-                            self.scene_path,
-                            self.reference_marker_id,
-                        )
                     if reference_transform is not None and pose_csv_path is not None:
                         marker_corners = load_marker_corners(self.scene_path)
                         angles = angles_from_projection_pnp(

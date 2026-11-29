@@ -30,6 +30,11 @@ def compare_angles(
     true_angles = pd.read_csv(true_path)
     measured_angles = pd.read_csv(measured_path)
 
+    true_frames = set(true_angles["frame"])
+    measured_frames = set(measured_angles["frame"])
+    missing_frames = sorted(true_frames - measured_frames)
+    extra_frames = sorted(measured_frames - true_frames)
+
     merged = true_angles.merge(
         measured_angles,
         on="frame",
@@ -51,10 +56,25 @@ def compare_angles(
 
     lines = [
         "Углы",
-        f"  кадров: {len(angles)}",
-        "  " + angle_summary("phi", angles["dphi_deg"]),
-        "  " + angle_summary("theta", angles["dtheta_deg"]),
+        f"  кадров: {len(angles)} из {len(true_angles)}",
+        f"  измерено кадров: {len(measured_angles)}",
     ]
+    if missing_frames:
+        preview = ", ".join(str(frame) for frame in missing_frames[:10])
+        lines.append(
+            f"  пропущено кадров: {len(missing_frames)} (первые: {preview})"
+        )
+    if extra_frames:
+        lines.append(f"  лишних кадров: {len(extra_frames)}")
+    if measured_angles["frame"].duplicated().any():
+        lines.append("  ВНИМАНИЕ: в измерениях повторяются кадры")
+
+    lines.extend(
+        [
+            "  " + angle_summary("phi", angles["dphi_deg"]),
+            "  " + angle_summary("theta", angles["dtheta_deg"]),
+        ]
+    )
     return angles, lines
 
 

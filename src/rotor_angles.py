@@ -76,7 +76,9 @@ def angles_from_projection_pnp(
     dist_coeffs: np.ndarray,
     reference_transform: np.ndarray,
 ) -> pd.DataFrame:
-    """Вычисление углов ротора через один solvePnP по всем видимым маркерам.
+    """Вычисление углов ротора через один solvePnP по видимым маркерам.
+
+    Кадры с одним маркером пропускаются: PnP по четырём точкам неустойчив.
 
     params:
         projections_path: путь к projections.csv
@@ -126,10 +128,14 @@ def angles_from_projection_pnp(
             ref_for_frame[frame] = current_ref
 
     rows = []
+    skipped_no_ref = 0
+    skipped_few_markers = 0
+    skipped_pnp = 0
     for frame, group in projections.groupby("frame", sort=True):
         frame = int(frame)
         T_cv_ref = ref_for_frame.get(frame)
         if T_cv_ref is None:
+            skipped_no_ref += 1
             continue
 
         object_points = []
@@ -146,24 +152,21 @@ def angles_from_projection_pnp(
                 ], dtype=np.float64)
             )
 
-        if not object_points:
+        if len(object_points) < 2:
+            skipped_few_markers += 1
             continue
 
         object_array = np.vstack(object_points).astype(np.float64)
         image_array = np.vstack(image_points).astype(np.float64)
-        flag = (
-            cv2.SOLVEPNP_IPPE_SQUARE
-            if len(object_array) == 4
-            else cv2.SOLVEPNP_SQPNP
-        )
         ok, rvec, tvec = cv2.solvePnP(
             object_array,
             image_array,
             camera_matrix,
             dist_coeffs,
-            flags=flag,
+            flags=cv2.SOLVEPNP_SQPNP,
         )
         if not ok:
+            skipped_pnp += 1
             continue
 
         T_cv_rotor = np.eye(4)
@@ -203,6 +206,14 @@ def angles_from_projection_pnp(
                 "n_points": len(object_array),
                 "rms_m": rms_m,
             }
+        )
+
+    if skipped_no_ref or skipped_few_markers or skipped_pnp:
+        print(
+            "Rotor angles: пропущено кадров — "
+            f"без опорного маркера: {skipped_no_ref}, "
+            f"меньше двух маркеров: {skipped_few_markers}, "
+            f"PnP не сошёлся: {skipped_pnp}"
         )
 
     return pd.DataFrame(rows)

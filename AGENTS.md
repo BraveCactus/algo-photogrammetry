@@ -74,7 +74,7 @@ video
   → углы 4x2 и ID
   → solvePnP на каждый маркер          (estimate_pose, SOLVEPNP_IPPE_SQUARE)
   → T_CM для опорного маркера 5        (reference)
-  → общий solvePnP по углам маркеров ротора
+  → общий solvePnP по маркерам ротора       (SOLVEPNP_SQPNP, не менее двух)
   → T_CR
   → T_SR = T_SM · (T_CM_ref)^(-1) · T_CR
   → phi, theta (angles_from_rotation)
@@ -136,8 +136,9 @@ theta = atan2( R_SR[2, 0], R_SR[2, 2])
 3. Поэтому `camera_corners.csv` содержит координаты углов в Blender-соглашении
    (`Z_C < 0`) — так они сопоставимы с `ground_truth/camX/camera_corners.csv`
    из `export_ground_truth.m`. Это ожидаемое поведение, а не баг.
-4. `world_corners.csv` считается через `world_transform` (`T_WC · D`) или через
-   `inv(T_CM_ref)` — в обоих случаях результат в мире `W`.
+4. `world_corners.csv` считается через `world_transform`: `T_WC · D` в режиме
+   камеры или `T_SM · inv(T_CM_ref)` в основном режиме — в обоих случаях
+   результат в мире `W`.
 
 ## Форматы данных
 
@@ -180,8 +181,7 @@ theta = atan2( R_SR[2, 0], R_SR[2, 2])
 
 Текущее состояние `../model-photogrammetry/sim2blender/scene.json`:
 12 маркеров, `DICT_4X4_50`, размер полезной площади `0.03 м`, камеры
-`cam1..cam3` по `2448×2048`, `fps = 30`. В `../AGENTS.md` может быть указан
-`DICT_7X7_250` — это описание другой конфигурации; **истина всегда в
+`cam1..cam3` по `2448×2048`, `fps = 30`. **Истина всегда в
 `config/scene.json` конкретного прогона**, а не в документации.
 
 ## Правила изменения кода
