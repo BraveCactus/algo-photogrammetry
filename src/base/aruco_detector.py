@@ -45,7 +45,7 @@ class ArucoDetect:
     def __init__(
         self,
         marker_size: float = 0.2,
-        dict_id: int = cv2.aruco.DICT_6X6_250,
+        dict_id: int = cv2.aruco.DICT_4X4_50,
         camera_matrix: np.ndarray | None = None,
         dist_coeffs: np.ndarray | None = None,
     ) -> None:

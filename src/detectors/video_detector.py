@@ -10,7 +10,6 @@ import numpy as np
 from src.base.aruco_detector import ArucoDetect, DetectionResult, MarkerPose
 from src.rotor_angles import (
     angles_from_projection_pnp,
-    angles_from_world_corners,
     load_marker_corners,
     load_reference_transform,
 )
@@ -278,7 +277,6 @@ class VideoArucoDetector(ArucoDetect):
                 print(f"Measurements: {measurement_dir}")
 
                 if write_world and self.scene_path is not None:
-                    marker_corners = load_marker_corners(self.scene_path)
                     reference_transform = None
                     if (
                         self.world_from_camera is None
@@ -289,6 +287,7 @@ class VideoArucoDetector(ArucoDetect):
                             self.reference_marker_id,
                         )
                     if reference_transform is not None and pose_csv_path is not None:
+                        marker_corners = load_marker_corners(self.scene_path)
                         angles = angles_from_projection_pnp(
                             measurement_dir / "projections.csv",
                             pose_csv_path,
@@ -297,15 +296,13 @@ class VideoArucoDetector(ArucoDetect):
                             dist_coeffs,
                             reference_transform,
                         )
+                        angles_path = measurement_dir / "rotor_angles_measured.csv"
+                        angles.to_csv(angles_path, index=False, float_format="%.9f")
+                        print(f"Rotor angles: {angles_path}")
                     else:
-                        angles = angles_from_world_corners(
-                            measurement_dir / "world_corners.csv",
-                            marker_corners,
-                            reference_transform=reference_transform,
+                        print(
+                            "Нужен опорный маркер статора"
                         )
-                    angles_path = measurement_dir / "rotor_angles_measured.csv"
-                    angles.to_csv(angles_path, index=False, float_format="%.9f")
-                    print(f"Rotor angles: {angles_path}")
 
     def _save_stats(
         self,

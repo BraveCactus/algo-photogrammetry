@@ -51,7 +51,7 @@ algo-photogrammetry/
     src/
         config.py               # settings: пути data/, output/
         model_config.py         # ModelConfig: разбор scene.json
-        rotor_angles.py         # углы ротора: PnP, Кабш, phi/theta
+        rotor_angles.py         # углы ротора: PnP, phi/theta
         base/aruco_detector.py  # ArucoDetect: детекция, solvePnP, отрисовка
         detectors/photo_detector.py   # одиночное фото
         detectors/video_detector.py   # видео, экспорт CSV/JSON/измерений
@@ -92,7 +92,6 @@ video
 | покадровая обработка | `VideoArucoDetector.process` |
 | поза одного маркера | `ArucoDetect.estimate_pose` |
 | углы ротора через PnP | `rotor_angles.angles_from_projection_pnp` |
-| запасной путь через Кабша | `rotor_angles.angles_from_world_corners` + `fit_rigid` |
 | сравнение | `scripts.compare_results.compare` |
 
 Ключевая настройка в `main.ipynb`:
@@ -194,9 +193,8 @@ theta = atan2( R_SR[2, 0], R_SR[2, 2])
 3. Порядок углов в `corners_local` (`T_RM · corners_local`) должен совпадать с
    порядком углов, который отдаёт OpenCV (TL, TR, BR, BL). Менять порядок
    в `scene.json` нельзя без проверки.
-4. Основной путь расчёта углов — `angles_from_projection_pnp`. Кабш
-   (`angles_from_world_corners`) — резервный, только при заданной `T_WC`
-   и отсутствии опорного маркера.
+4. Единственный путь расчёта углов — `angles_from_projection_pnp`. Кабш
+   и `angles_from_world_corners` удалены; не возвращать их без необходимости.
 5. Новые результаты — в `../output/runs/<run_id>/…`, а не в `output/` этого
    каталога (там лежат устаревшие артефакты).
 6. `output/` и `data/` в `.gitignore`: не коммитить видео, кадры, CSV, PNG.

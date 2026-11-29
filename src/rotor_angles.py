@@ -8,8 +8,6 @@ import cv2
 import numpy as np
 import pandas as pd
 
-MATRIX_COLUMNS = [f"m{i}{j}" for i in range(3) for j in range(3)]
-
 
 def angles_from_rotation(matrix: np.ndarray) -> tuple[float, float]:
     """Азимут и угол места из матрицы поворота ротора.
@@ -70,120 +68,6 @@ def load_reference_transform(
     return None
 
 
-def fit_rigid(
-    local: np.ndarray,
-    world: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, float]:
-    """Реализация алгоритма Кабша.
-
-    params:
-        local: точки в СК ротора, Nx3
-        world: те же точки в мировой СК, Nx3
-
-    returns:
-        rotation: матрица поворота R_WR
-        translation: вектор переноса t_WR
-        rms: среднеквадратичная невязка, м
-    """
-    local_center = local.mean(axis=0)
-    world_center = world.mean(axis=0)
-    covariance = (local - local_center).T @ (world - world_center)
-    u, _, vt = np.linalg.svd(covariance)
-    sign = np.sign(np.linalg.det(vt.T @ u.T))
-    rotation = vt.T @ np.diag([1.0, 1.0, sign]) @ u.T
-    translation = world_center - rotation @ local_center
-    residual = local @ rotation.T + translation - world
-    rms = float(np.sqrt(np.mean(np.sum(residual**2, axis=1))))
-    return rotation, translation, rms
-
-
-def angles_from_animation(path: Path) -> pd.DataFrame:
-    """Извлечение углов ротора из ground_truth/animation.csv.
-
-    params:
-        path: путь к ground_truth/animation.csv
-
-    returns:
-        angles: таблица с frame, t, phi и theta
-    """
-    data = pd.read_csv(path)
-    rotor = data[data["body"] == "Rotor"]
-    rows = []
-    for _, row in rotor.iterrows():
-        matrix = row[MATRIX_COLUMNS].to_numpy(dtype=float).reshape(3, 3)
-        phi, theta = angles_from_rotation(matrix)
-        rows.append(
-            {
-                "frame": int(row["frame"]),
-                "t": float(row["t"]),
-                "phi_rad": phi,
-                "theta_rad": theta,
-                "phi_deg": math.degrees(phi),
-                "theta_deg": math.degrees(theta),
-            }
-        )
-    return pd.DataFrame(rows)
-
-
-def angles_from_world_corners(
-    path: Path,
-    marker_corners: dict[int, np.ndarray],
-    reference_transform: np.ndarray | None = None,
-) -> pd.DataFrame:
-    """Вычисление углов ротора по измеренным 3D-углам маркеров.
-
-    params:
-        path: путь к world_corners.csv
-        marker_corners: локальные углы маркеров в СК ротора
-        reference_transform: переход маркер статора -> статор
-
-    returns:
-        angles: таблица с frame, t, camera, phi, theta, n_points и rms_m
-    """
-    data = pd.read_csv(path)
-    rows = []
-    for frame, group in data.groupby("frame", sort=True):
-        local = []
-        world = []
-        for marker_id, marker_rows in group.groupby("marker_id"):
-            marker_id = int(marker_id)
-            if marker_id not in marker_corners:
-                continue
-            row = marker_rows.iloc[0]
-            corners_world = np.array(
-                [
-                    [row[f"x{i}"], row[f"y{i}"], row[f"z{i}"]]
-                    for i in range(4)
-                ],
-                dtype=float,
-            )
-            local.append(marker_corners[marker_id])
-            world.append(corners_world)
-
-        local_array = np.vstack(local)
-        world_array = np.vstack(world)
-        rotation, _, rms = fit_rigid(local_array, world_array)
-        if reference_transform is not None:
-            rotation = reference_transform[:3, :3] @ rotation
-        phi, theta = angles_from_rotation(rotation)
-
-        first = group.iloc[0]
-        rows.append(
-            {
-                "frame": int(frame),
-                "t": float(first["t"]),
-                "camera": str(first["camera"]),
-                "phi_rad": phi,
-                "theta_rad": theta,
-                "phi_deg": math.degrees(phi),
-                "theta_deg": math.degrees(theta),
-                "n_points": len(local_array),
-                "rms_m": rms,
-            }
-        )
-    return pd.DataFrame(rows)
-
-
 def angles_from_projection_pnp(
     projections_path: Path,
     poses_path: Path,
@@ -208,10 +92,6 @@ def angles_from_projection_pnp(
     projections = pd.read_csv(projections_path)
     poses = pd.read_csv(poses_path, sep=";")
 
-    for column in ("frame_index", "x_cam", "y_cam", "z_cam",
-                   "rvec_cam_x", "rvec_cam_y", "rvec_cam_z"):
-        poses[column] = pd.to_numeric(poses[column], errors="coerce")
-
     ref_mask = (
         poses["is_reference"]
         .astype(str)
@@ -220,11 +100,6 @@ def angles_from_projection_pnp(
     )
     refs_by_frame: dict[int, np.ndarray] = {}
     for _, row in poses[ref_mask].iterrows():
-        if not np.all(np.isfinite(
-            [row["x_cam"], row["y_cam"], row["z_cam"],
-             row["rvec_cam_x"], row["rvec_cam_y"], row["rvec_cam_z"]]
-        )):
-            continue
         T_cv_ref = np.eye(4)
         T_cv_ref[:3, :3] = cv2.Rodrigues(
             np.array([
@@ -288,14 +163,6 @@ def angles_from_projection_pnp(
             dist_coeffs,
             flags=flag,
         )
-        if not ok:
-            ok, rvec, tvec = cv2.solvePnP(
-                object_array,
-                image_array,
-                camera_matrix,
-                dist_coeffs,
-                flags=cv2.SOLVEPNP_EPNP,
-            )
         if not ok:
             continue
 

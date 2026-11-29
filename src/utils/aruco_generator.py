@@ -14,7 +14,7 @@ ARUCO_DICTS: dict[str, int] = {
 
 def generate_aruco_markers(
     count: int = 6,
-    marker_type: str = "6x6",
+    marker_type: str = "4x4",
     image_size: int = 512,
     output_dir: Path | str | None = None,
     start_id: int = 0,

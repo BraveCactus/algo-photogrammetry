@@ -26,7 +26,7 @@ src/
     model_config.py         разбор scene.json
     base/aruco_detector.py  детекция, solvePnP, отрисовка
     detectors/              фото и видео
-    rotor_angles.py         углы ротора: PnP, Кабш, phi/theta
+    rotor_angles.py         углы ротора: PnP, phi/theta
     utils/aruco_generator.py
 scripts/compare_results.py  сравнение с ground truth
 main.ipynb                  основной сценарий
